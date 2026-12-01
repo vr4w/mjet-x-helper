@@ -45,7 +45,7 @@ from update_service import (
 
 
 APP_NAME = "MJET-X Helper"
-APP_VERSION = "1.11"
+APP_VERSION = "1.12"
 APP_AUTHOR = "AE / Marvin Schöffel"
 APP_CONTACT = "ms@graphic-druck.de"
 CONFIG_NAME = "helper_config.json"
@@ -1757,6 +1757,7 @@ class ColorTableManager:
                 "created_at": str(item.get("created_at") or ""),
                 "created_by": str(item.get("created_by") or ""),
                 "updated_at": str(item.get("updated_at") or ""),
+                "hidden": bool(item.get("hidden", False)),
                 "history": item.get("history") if isinstance(item.get("history"), list) else [],
             }
             if order["id"] and order["customer"] and order["sk_number"]:
@@ -1868,6 +1869,30 @@ class ColorTableManager:
             self._write_cmyk_orders(orders)
         self.refresh_color_overview()
         result = self._api_result(True, "CMYK-Auftrag wurde aktualisiert.")
+        result["order"] = order
+        return result
+
+    def set_cmyk_order_hidden(self, order_id: str, hidden: bool, changed_by: str = "") -> dict:
+        order_id = str(order_id or "").strip()
+        changed_by = self._clean_color_name(changed_by)
+        with self.overview_lock:
+            orders = self._read_cmyk_orders()
+            order = next((item for item in orders if str(item.get("id")) == order_id), None)
+            if order is None:
+                return self._api_result(False, "CMYK-Auftrag wurde nicht gefunden.", 404)
+            if bool(order.get("hidden")) == hidden:
+                result = self._api_result(True, "Der CMYK-Auftrag war bereits entsprechend markiert.")
+                result["order"] = order
+                return result
+            now = now_stamp()
+            order["hidden"] = hidden
+            order["updated_at"] = now
+            history = order.get("history") if isinstance(order.get("history"), list) else []
+            history.append({"event": "hidden" if hidden else "restored", "timestamp": now, "user": changed_by})
+            order["history"] = history
+            self._write_cmyk_orders(orders)
+        self.refresh_color_overview()
+        result = self._api_result(True, "CMYK-Auftrag wurde ausgeblendet." if hidden else "CMYK-Auftrag wurde wiederhergestellt.")
         result["order"] = order
         return result
 
@@ -3526,6 +3551,7 @@ class ColorTableManager:
         cmyk_order_url = submit_url.rsplit("/", 1)[0] + "/cmyk-auftrag"
         cmyk_status_url = submit_url.rsplit("/", 1)[0] + "/cmyk-status"
         cmyk_info_url = submit_url.rsplit("/", 1)[0] + "/cmyk-info"
+        cmyk_visibility_url = submit_url.rsplit("/", 1)[0] + "/cmyk-ausblenden"
         submit_url_json = json.dumps(submit_url)
         hide_url_json = json.dumps(hide_url)
         rename_url_json = json.dumps(rename_url)
@@ -3539,6 +3565,7 @@ class ColorTableManager:
         cmyk_order_url_json = json.dumps(cmyk_order_url)
         cmyk_status_url_json = json.dumps(cmyk_status_url)
         cmyk_info_url_json = json.dumps(cmyk_info_url)
+        cmyk_visibility_url_json = json.dumps(cmyk_visibility_url)
         body_rows = []
         open_print_tests = 0
         open_template_updates = 0
@@ -3955,6 +3982,7 @@ class ColorTableManager:
     .cmykOrderRow td {{ vertical-align: top; }}
     .cmykOrderRow .cmykOrderIcon {{ margin: 0 0 5px; }}
     .cmykOrderRow .cmykOrderInfo {{ white-space: normal; }}
+    .cmykOrderHidden {{ opacity: .78; }}
     .cmykInfoInline {{ display: none; margin-top: 5px; font-size: 12px; line-height: 1.25; color: #59636d; font-weight: 600; }}
     .cmykOrderRow[hidden], .colorRow[hidden] {{ display: none !important; }}
     body:not(.detailMode) thead {{ display: none; }}
@@ -4363,9 +4391,13 @@ class ColorTableManager:
       }});
       window.mjetCmykOrders.forEach(function(order) {{
         var customer = String(order.customer || '').trim();
-        var group = groupFor(customer, customer);
+        var group = order.hidden
+          ? groupFor('__hidden_cmyk_orders__', 'Ausgeblendete CMYK-Aufträge')
+          : groupFor(customer, customer);
+        if (order.hidden) group.rank = 10;
         var row = cmykElement('tr', 'cmykOrderRow ' + (order.status === 'nicht_druckbar' ? 'machine-blocked' : order.status === 'druckbar' ? 'machine-printed' : 'machine-pending'));
         row.dataset.customer = customer;
+        if (order.hidden) row.classList.add('cmykOrderHidden');
         row.dataset.searchText = normalizeSearchText([customer, order.sk_number, order.machine_info, 'CMYK ohne Volltonfarbe'].join(' '));
         var indicator = cmykElement('td', 'indicator');
         var name = cmykElement('td', 'name');
@@ -4392,7 +4424,7 @@ class ColorTableManager:
           historyDetails.append(cmykElement('summary', '', 'Historie · ' + history.length));
           var historyList = cmykElement('div', 'historyList');
           history.slice().reverse().forEach(function(event) {{
-            var label = event.event === 'created' ? 'Auftrag eingetragen' : event.event === 'machine_info_updated' ? 'Maschineninfo geändert' : event.event === 'status_druckbar' ? 'Als druckbar markiert' : event.event === 'status_nicht_druckbar' ? 'Als nicht druckbar markiert' : 'Status geändert';
+            var label = event.event === 'created' ? 'Auftrag eingetragen' : event.event === 'machine_info_updated' ? 'Maschineninfo geändert' : event.event === 'status_druckbar' ? 'Als druckbar markiert' : event.event === 'status_nicht_druckbar' ? 'Als nicht druckbar markiert' : event.event === 'hidden' ? 'Auftrag ausgeblendet' : event.event === 'restored' ? 'Auftrag wiederhergestellt' : 'Status geändert';
             historyList.append(cmykElement('div', '', (event.timestamp || '') + ' · ' + label + (event.user ? ' · ' + event.user : '')));
           }});
           historyDetails.append(historyList);
@@ -4411,6 +4443,22 @@ class ColorTableManager:
             }});
         }});
         actions.append(edit);
+        var visibility = cmykElement('button', 'cmykInfoEdit ' + (order.hidden ? '' : 'hideColor'), order.hidden ? 'Wiederherstellen' : 'Auftrag ausblenden');
+        visibility.type = 'button';
+        visibility.addEventListener('click', function() {{
+          var nextHidden = !order.hidden;
+          var prompt = nextHidden
+            ? 'Diesen CMYK-Auftrag für ' + customer + ' · SK ' + order.sk_number + ' aus der normalen Liste ausblenden? Der Eintrag und seine Historie bleiben gespeichert.'
+            : 'Diesen CMYK-Auftrag wieder in der normalen Liste anzeigen?';
+          showDialog({{ title: nextHidden ? 'CMYK-Auftrag ausblenden?' : 'CMYK-Auftrag wiederherstellen?', body: '<p>' + escapeHtml(prompt) + '</p>', okText: nextHidden ? 'Ausblenden' : 'Wiederherstellen' }})
+            .then(function(confirmed) {{
+              if (!confirmed) return;
+              postHelper({cmyk_visibility_url_json}, {{ order_id: order.id, hidden: nextHidden ? '1' : '0', changed_by: '' }})
+                .then(function(payload) {{ cmykApiMessage(payloadMessage(payload, nextHidden ? 'CMYK-Auftrag ausgeblendet.' : 'CMYK-Auftrag wiederhergestellt.')); loadCmykOrders(); }})
+                .catch(function(error) {{ cmykApiMessage('CMYK-Auftrag konnte nicht geändert werden: ' + friendlyFetchError(error)); }});
+            }});
+        }});
+        actions.append(visibility);
         row.append(indicator, name, copy, cmyk, print, sk, transfer, historyCell, actions);
         group.rows.push(row);
         group.cmyk += 1;
@@ -4418,6 +4466,8 @@ class ColorTableManager:
       }});
       tbody.replaceChildren();
       Array.from(groups.values()).sort(function(a, b) {{
+        if (a.label === 'Ausgeblendete CMYK-Aufträge') return 1;
+        if (b.label === 'Ausgeblendete CMYK-Aufträge') return -1;
         var aUnassigned = !a.rows.some(function(row) {{ return (row.dataset.customer || '').trim(); }});
         var bUnassigned = !b.rows.some(function(row) {{ return (row.dataset.customer || '').trim(); }});
         return Number(aUnassigned) - Number(bUnassigned) || a.label.localeCompare(b.label, 'de');
@@ -5627,6 +5677,7 @@ class ColorRequestServer:
                     "/cmyk-auftrag",
                     "/cmyk-status",
                     "/cmyk-info",
+                    "/cmyk-ausblenden",
                 }:
                     self.send_error(404)
                     return
@@ -5686,6 +5737,15 @@ class ColorRequestServer:
                         result = color_manager.update_cmyk_order(
                             values.get("order_id", [""])[0],
                             machine_info=values.get("machine_info", [""])[0],
+                            changed_by=values.get("changed_by", [""])[0],
+                        )
+                        self._send_json(result, status=int(result.get("status", 200)))
+                        return
+                    if path == "/cmyk-ausblenden":
+                        hidden_value = values.get("hidden", ["1"])[0].strip().casefold()
+                        result = color_manager.set_cmyk_order_hidden(
+                            values.get("order_id", [""])[0],
+                            hidden=hidden_value not in {"0", "false", "nein"},
                             changed_by=values.get("changed_by", [""])[0],
                         )
                         self._send_json(result, status=int(result.get("status", 200)))

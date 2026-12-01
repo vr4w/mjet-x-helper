@@ -202,7 +202,7 @@ class ColorOverviewChangesTest(unittest.TestCase):
 
         html = Path(self.config["color_overview_html"]).read_text(encoding="utf-8")
         self.assertIn('<span class="colorCount">· Farben gesamt: 2</span>', html)
-        self.assertIn('<span class="versionTag">Version 1.11</span>', html)
+        self.assertIn('<span class="versionTag">Version 1.12</span>', html)
         self.assertIn("position: absolute; top: 0; right: 0", html)
         self.assertIn("Weitere Namen / Dubletten", html)
 
@@ -566,6 +566,34 @@ class ColorOverviewChangesTest(unittest.TestCase):
         self.assertIn("requestData.request_id = requestId", html)
         self.assertIn("Neuer Sendeversuch in", html)
         self.assertIn("idempotency_results", Path(__file__).parents[1].joinpath("main.py").read_text(encoding="utf-8"))
+
+    def test_cmyk_order_can_be_hidden_and_restored_without_losing_history(self):
+        added = self.manager.add_cmyk_order("Milch Blau", "MIL_MON_007", created_by="Kollegin")
+        order_id = added["order"]["id"]
+
+        hidden = self.manager.set_cmyk_order_hidden(order_id, True, changed_by="Marvin")
+        self.assertTrue(hidden["ok"])
+        reloaded = ColorTableManager(self.config, HelperLogger(self.config))
+        order = reloaded._read_cmyk_orders()[0]
+        self.assertTrue(order["hidden"])
+        self.assertEqual(order["customer"], "Milch Blau")
+        self.assertEqual(order["sk_number"], "MIL_MON_007")
+        self.assertEqual(order["history"][-1]["event"], "hidden")
+
+        restored = reloaded.set_cmyk_order_hidden(order_id, False, changed_by="Marvin")
+        self.assertTrue(restored["ok"])
+        order = reloaded._read_cmyk_orders()[0]
+        self.assertFalse(order["hidden"])
+        self.assertEqual(order["history"][-1]["event"], "restored")
+        self.assertEqual(len(order["history"]), 3)
+
+    def test_cmyk_row_has_confirmed_hide_and_restore_controls(self):
+        self.manager.add_cmyk_order("Milch Blau", "MIL_MON_007")
+        html = Path(self.config["color_overview_html"]).read_text(encoding="utf-8")
+        self.assertIn("Auftrag ausblenden", html)
+        self.assertIn("Wiederherstellen", html)
+        self.assertIn("cmyk-ausblenden", html)
+        self.assertIn("Der Eintrag und seine Historie bleiben gespeichert.", html)
 
     def test_corrupt_cmyk_order_file_is_never_overwritten(self):
         path = Path(self.config["cmyk_orders_json"])
