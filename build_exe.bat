@@ -67,7 +67,7 @@ echo Installiere Build-Pakete...
 "%VENV_PY%" -m pip install --upgrade pip setuptools wheel
 if errorlevel 1 goto build_failed
 
-"%VENV_PY%" -m pip install --upgrade pyinstaller PyMuPDF Pillow
+"%VENV_PY%" -m pip install --upgrade pyinstaller PyMuPDF==1.27.2.3 Pillow==12.2.0 pikepdf==10.18.3 tkinterdnd2==0.7.0
 if errorlevel 1 goto build_failed
 
 echo.
@@ -77,6 +77,9 @@ echo Baue MJETXHelper.exe...
   --noconsole ^
   --clean ^
   --name MJETXHelper ^
+  --additional-hooks-dir packaging ^
+  --collect-all tkinterdnd2 --collect-all pymupdf ^
+  --collect-all pikepdf ^
   --collect-all fitz ^
   --collect-all PIL ^
   --hidden-import fitz ^

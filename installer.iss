@@ -1,5 +1,5 @@
 #define MyAppName "MJET-X Helper"
-#define MyAppVersion "1.12"
+#define MyAppVersion "1.50"
 #define MyAppPublisher "AE / Marvin Schoeffel"
 #define MyAppExeName "MJETXHelper.exe"
 
@@ -7,6 +7,7 @@
 AppId={{7D17B773-CA8D-4C6C-9C52-A34BE5856512}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+VersionInfoVersion={#MyAppVersion}.0.0
 AppPublisher={#MyAppPublisher}
 DefaultDirName={localappdata}\MJET-X Helper
 DefaultGroupName={#MyAppName}
@@ -44,11 +45,16 @@ Name: "{userstartup}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: st
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{#MyAppName} starten"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\{#MyAppExeName}"; Flags: nowait skipifnotsilent
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait skipifnotsilent; Check: ShouldLaunchSilent
 
 [Code]
 function SetProcessEnvironmentVariable(Name, Value: String): BOOL;
   external 'SetEnvironmentVariableW@kernel32.dll stdcall setuponly';
+
+function ShouldLaunchSilent: Boolean;
+begin
+  Result := ExpandConstant('{param:SKIPLAUNCH|0}') <> '1';
+end;
 
 function InitializeSetup: Boolean;
 begin

@@ -1,0 +1,37 @@
+MPRINT Helper 1.50 · CP-012 · Separater Windows-x64-Praxistest
+
+ZIP vollständig in einen neuen beschreibbaren Ordner entpacken. TESTEN.cmd prüft
+den integrierten Helper-Einstieg mit zwei synthetischen Kunden, Farbdatenbank und
+Master-CCT. Der automatisierte Test arbeitet in temporären Ordnern. Erfolgreicher
+GUI-Selbsttest: Selbsttest.txt enthält „OK 1.50“. Maßgeblich für den gesamten
+Testlauf ist die abschließende Meldung im Konsolenfenster.
+
+START.cmd öffnet den geführten Picker mit dem echten Farbtabellenmanager und
+eigenen, persistenten Testdaten unter Pruefdaten. Die Maschinenkonfiguration,
+der produktive Helper und die Netzwerkdienste werden für diesen Test nicht
+benötigt. Bitte nur mit der mitgelieferten synthetischen Farbprobe arbeiten.
+
+1. Den linken orangefarbenen Rahmen anklicken und auf freiem Papier eine
+   Wunschfläche aufziehen. Bewegte Fortschrittsanzeige und Fensterreaktion
+   beobachten. Beim Loslassen entstehen 24 Varianten. Die PDF speichern.
+2. Nach dem Andruck zurückkehren, eine vom Original abweichende Nummer wählen,
+   „Farbe übernehmen“ klicken. Den vollständigen Dateinamen der finalen
+   Druck-PDF in Pruefdaten auswählen. Bestehende Dateien sind geschützt.
+3. Im Dialog „Kundenfarbe zuordnen“ den Testkunden Muster Nord auswählen.
+   Farb-ID, bisherige Rezeptur und Einzelfarben-Datei vergleichen. Bestätigen.
+4. Ergebnisdialog prüfen. Die gewählten Werte müssen im Kunden-Datensatz in
+   overview.csv, in der Einzel-CCT und im Master übereinstimmen. Die Einzel-CCT
+   von Muster Süd muss unverändert sein. In Acrobat die finale PDF überprüfen.
+5. Fehlerprobe und Neustart erfolgen automatisiert in TESTEN.cmd. PDF-
+   Andruck und Akzeptanz der Einzel-CCT in ColorGate auf dem Zielgerät sind
+   Gegenstand einer separaten praktischen Freigabe.
+
+Bei fehlendem Kundenbezug zuerst den Datensatz in der bestehenden Helper-
+Farbübersicht anlegen bzw. einen Kunden zuordnen. Doppelte Anzeigenamen,
+geteilte Maschinen-Aliase und mehrere passende Quellen erfordern eine
+eindeutige Zuordnung vor der Übernahme. Bestehende Einzelquellen bekommen
+eine Sicherung. Fehlt bei einem zugeordneten Datensatz die Einzel-CCT und
+existiert kein gleichnamiger Mastereintrag, wird eine neue Einzel-CCT erstellt.
+
+Rückbau: Fenster schließen und gewünschte Prüf-PDFs sichern. Der gesamte
+entpackte Testordner kann anschließend entfernt werden.
