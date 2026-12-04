@@ -45,7 +45,7 @@ from update_service import (
 
 
 APP_NAME = "MJET-X Helper"
-APP_VERSION = "1.12"
+APP_VERSION = "1.50"
 APP_AUTHOR = "AE / Marvin Schöffel"
 APP_CONTACT = "ms@graphic-druck.de"
 CONFIG_NAME = "helper_config.json"
@@ -351,6 +351,10 @@ class ColorTableManager:
         ET.register_namespace("", COLOR_NS)
 
     def rebuild_master(self, write_master: bool = True) -> SyncResult:
+        with self.overview_lock:
+            return self._rebuild_master(write_master)
+
+    def _rebuild_master(self, write_master: bool) -> SyncResult:
         action = "Farbabgleich gestartet" if write_master else "Farbabgleich-Prüfung gestartet"
         self.logger.log(action)
         warnings: list[str] = []
@@ -3032,11 +3036,11 @@ class ColorTableManager:
                 return regression
         return None
 
-    def refresh_color_overview(self) -> None:
+    def refresh_color_overview(self) -> str | None:
         single_names = self._single_color_names()
         master_path = as_path(self.config["master_cct"])
         master_names = self._master_color_names(master_path) if master_path.exists() else []
-        self._write_color_overview(single_names, master_names)
+        return self._write_color_overview(single_names, master_names)
 
     def _single_color_names(self) -> list[str]:
         return [info["name"] for info in self._single_color_info().values()]
@@ -7373,6 +7377,7 @@ class MainApp:
         self._button(self.normal_frame, "🎨 Farbabgleich starten", self.start_color_sync)
         self._button(self.normal_frame, "📋 Farbübersicht", self.open_color_overview)
         self._button(self.normal_frame, "🎚 Farbmischer", self.open_color_mixer)
+        self._button(self.normal_frame, "Color-Picker", self.open_color_picker)
         self._button(self.normal_frame, "🧹 Druckdaten-Ordner leeren", self.clean_output_manual)
         self._build_pdf_controls(self.normal_frame)
         self.cancel_output_button = self._button(
@@ -8840,6 +8845,15 @@ class MainApp:
             self.logger.log(f"Farbübersicht konnte nicht geöffnet werden: {exc}", "ERROR")
             messagebox.showwarning(APP_NAME, "Die Farbübersicht ist derzeit nicht erreichbar.")
 
+    def open_color_picker(self) -> None:
+        try:
+            from color_picker.dialog import ColorPickerDialog
+            return ColorPickerDialog(self.root, self.config.get("colorgate_jobdir"), self.config,
+                              color_manager=self.color_manager, sync_callback=self._apply_sync_result_no_dialog)
+        except ImportError as exc:
+            messagebox.showerror("Color-Picker", f"Abhängigkeit fehlt: {exc}\n"
+                                 "python -m pip install PyMuPDF Pillow pikepdf", parent=self.root)
+
     def open_color_mixer(self) -> None:
         try:
             if self.color_mixer_window and self.color_mixer_window.exists():
@@ -8903,7 +8917,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(add_help=True)
     parser.add_argument("--preview", action="store_true", help="lokalen UI-Preview mit Demo-Daten starten")
     parser.add_argument("--preview-port", type=int, default=8766, help="Start-Port für den lokalen UI-Preview")
+    parser.add_argument("--color-picker-self-test", metavar="BERICHT", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.color_picker_self_test:
+        # Exercise only temporary synthetic jobs, before opening configuration or production services.
+        import traceback
+        report = Path(args.color_picker_self_test)
+        try:
+            from test_release.gui_trial import run
+            run()
+        except Exception:
+            report.write_text(traceback.format_exc(), encoding="utf-8")
+            raise SystemExit(1)
+        report.write_text("OK " + APP_VERSION, encoding="utf-8")
+        return
     if args.preview:
         run_color_overview_preview(args.preview_port)
         return
@@ -8923,4 +8950,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    from multiprocessing import freeze_support
+    freeze_support()
     main()

@@ -30,7 +30,7 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pyinstaller PyMuPDF Pillow
+          python -m pip install pyinstaller PyMuPDF==1.27.2.3 Pillow==12.2.0 pikepdf==10.18.3 tkinterdnd2==0.7.0
 
       - name: Version und Release-Stand prüfen
         id: version
@@ -59,7 +59,7 @@ jobs:
         shell: pwsh
         run: |
           python -m PyInstaller --onefile --noconsole --clean --name MJETXHelper `
-            --collect-all fitz --collect-all PIL `
+            --additional-hooks-dir packaging --collect-all tkinterdnd2 --collect-all pymupdf --collect-all pikepdf --collect-all fitz --collect-all PIL `
             --hidden-import fitz --hidden-import PIL `
             --hidden-import PIL.Image --hidden-import PIL.ImageChops `
             --hidden-import PIL.ImageFilter --hidden-import PIL.PngImagePlugin `
@@ -83,6 +83,11 @@ jobs:
           if (-not (Test-Path "installer_dist\MJETXHelper_Setup_v${{ steps.version.outputs.version }}.exe")) {
             throw "Installer-Datei wurde nicht erzeugt."
           }
+
+      - name: Upgrade vom offiziellen 1.12-Installer und installierten Color Picker prüfen
+        shell: pwsh
+        timeout-minutes: 8
+        run: ./scripts/test_windows_upgrade.ps1 -Version "${{ steps.version.outputs.version }}"
 
       - uses: actions/upload-artifact@v4
         with:

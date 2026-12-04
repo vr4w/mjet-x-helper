@@ -4,6 +4,12 @@ Der MJET-X Helper macht wiederkehrende Arbeiten rund um die MPRINT-Druckmaschine
 
 Kurz gesagt: weniger Suchen und Aufräumen, mehr Überblick im Arbeitsalltag.
 
+## Version 1.50 · CP-012
+
+Der vollständige Helper enthält den unter Windows bedienseitig abgenommenen geführten Color Picker. Nach dem Papierandruck wählt der Bediener die Nummer und den Zielpfad der finalen Druck-PDF. Beim Übernehmen bestätigt er Kunde, Farbbezeichnung und Farb-ID. Der Helper sichert die Einzel-CCT, aktualisiert den zugehörigen Datensatz in der vorhandenen Farbübersicht und ruft anschließend den bestehenden Farbabgleich auf. Der Abschlussdialog meldet PDF-Pfad, Rezeptur, Datenbank- und Abgleichstatus. Nach Teilfehlern kann der ausstehende Schritt auch nach einem Neustart fortgesetzt werden.
+
+Der [CP-012-Prüfablauf](test_release/PRUEFUNG.txt) verwendet zwei synthetische Kunden und lokale Dateien. Die vollständige Windows-Installationsfassung wird über den vorhandenen PyInstaller-/Inno-Setup-Build als `MJETXHelper_Setup_v1.50.exe` gebaut. Version 1.12 kann den Installer über die integrierte Update-Funktion beziehen.
+
 <details>
 <summary>Alle Funktionen, Einrichtung und technische Details anzeigen</summary>
 
