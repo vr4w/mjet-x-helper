@@ -141,7 +141,11 @@ def run():
                 d.primary.invoke()
                 assert d.step=='done' and final.read_bytes()==data and other.read_bytes()==untouched,d.info.cget('text')
                 report = confirmation.call_args.args[1]
-                assert str(final) in report and ink.customer in report and 'Master erfolgreich' in report
+                # Windows can expand a short TEMP directory to its long path on save.
+                line, = [line for line in report.splitlines() if line.startswith('Druck-PDF: ')]
+                reported = Path(line.removeprefix('Druck-PDF: '))
+                assert reported.is_absolute() and reported.samefile(final), (reported, final)
+                assert ink.customer in report and 'Master erfolgreich' in report, report
             assert not Path(config['color_picker_session_path']).exists() and source.read_bytes()==original
             with patch('tkinter.filedialog.askopenfilename',side_effect=[str(named),str(source)]):
                 d.import_session()
