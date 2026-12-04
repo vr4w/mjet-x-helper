@@ -69,7 +69,7 @@ def run():
                 if d.busy:
                     ticks.append(d.progress.winfo_ismapped())
                     d.prepare()  # a second submission must be ignored
-                if not ticks:
+                if not any(ticks):
                     root.after(5,heartbeat)
             root.after(5,heartbeat)
             gesture(d,(10,10),(250,140))

@@ -409,6 +409,8 @@ class ColorPickerDialog(tk.Toplevel):
         self.progress.start(45)
         timer = None
         try:
+            # Flush pending geometry before spawning the Windows worker.
+            self.update_idletasks()
             done = tk.BooleanVar(self,value=False)
             job = executor.submit(fn,*args)
             def poll():
