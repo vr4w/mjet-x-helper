@@ -4,6 +4,10 @@ Der MJET-X Helper macht wiederkehrende Arbeiten rund um die MPRINT-Druckmaschine
 
 Kurz gesagt: weniger Suchen und Aufräumen, mehr Überblick im Arbeitsalltag.
 
+## Version 1.51 · Kompaktes Layout
+
+„PDF verfeinern“ ist beim Start eingeklappt; der kleine Pfeil öffnet die bisherigen vier PDF-Aktionen. Farbmischer und Color-Picker teilen sich eine Zeile. Der vollständig geöffnete Rechner wird innerhalb der Windows-Arbeitsfläche des jeweiligen Monitors gehalten. Falls der Platz knapp wird, klappt der PDF-Bereich ein und vorhandene Abstände werden angepasst. Fensterposition, PDF-Verarbeitung und Produktionsabläufe bleiben erhalten.
+
 ## Version 1.50 · CP-012
 
 Der vollständige Helper enthält den unter Windows bedienseitig abgenommenen geführten Color Picker. Nach dem Papierandruck wählt der Bediener die Nummer und den Zielpfad der finalen Druck-PDF. Beim Übernehmen bestätigt er Kunde, Farbbezeichnung und Farb-ID. Der Helper sichert die Einzel-CCT, aktualisiert den zugehörigen Datensatz in der vorhandenen Farbübersicht und ruft anschließend den bestehenden Farbabgleich auf. Der Abschlussdialog meldet PDF-Pfad, Rezeptur, Datenbank- und Abgleichstatus. Nach Teilfehlern kann der ausstehende Schritt auch nach einem Neustart fortgesetzt werden.

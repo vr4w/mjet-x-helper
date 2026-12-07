@@ -36,6 +36,7 @@ from tkinter import filedialog, messagebox, ttk
 from urllib.parse import parse_qs
 
 from color_mixer import ColorMixerWindow
+from window_layout import WindowLayout
 from update_service import (
     RELEASE_API_URL,
     download_verified_installer,
@@ -45,7 +46,7 @@ from update_service import (
 
 
 APP_NAME = "MJET-X Helper"
-APP_VERSION = "1.50"
+APP_VERSION = "1.51"
 APP_AUTHOR = "AE / Marvin Schöffel"
 APP_CONTACT = "ms@graphic-druck.de"
 CONFIG_NAME = "helper_config.json"
@@ -7300,6 +7301,10 @@ class MainApp:
         self.logger.add_callback(self._on_log_line)
         self._configure_root()
         self._build_ui()
+        self.window_layout = WindowLayout(self.root, self.container)
+        self.root.bind("<Configure>", lambda event: self.window_layout.schedule(self._fit_main_window, event), add="+")
+        self.root.bind("<FocusIn>", lambda event: self.window_layout.schedule(self._fit_main_window, event), add="+")
+        self.root.after_idle(self._fit_main_window)
         self.color_request_server.start()
         self._schedule_status_refresh()
         self.root.after(400, self.maybe_open_initial_setup)
@@ -7310,7 +7315,7 @@ class MainApp:
     def _configure_root(self) -> None:
         self.root.title(APP_NAME)
         self.root.configure(bg=THEME["window"])
-        self.root.minsize(240, 620)
+        self.root.minsize(240, 200)
         width = int(self.config.get("window_width", 260))
         geometry = self.config.get("window_geometry")
         if geometry:
@@ -7376,8 +7381,14 @@ class MainApp:
 
         self._button(self.normal_frame, "🎨 Farbabgleich starten", self.start_color_sync)
         self._button(self.normal_frame, "📋 Farbübersicht", self.open_color_overview)
-        self._button(self.normal_frame, "🎚 Farbmischer", self.open_color_mixer)
-        self._button(self.normal_frame, "Color-Picker", self.open_color_picker)
+        self.color_tools_row = tk.Frame(self.normal_frame, bg=THEME["window"])
+        self.color_tools_row.pack(fill="x", pady=3)
+        self.color_tools_row.columnconfigure((0, 1), weight=1, uniform="color-tools")
+        self.color_mixer_button = self._button(self.color_tools_row, "🎚 Farbmischer", self.open_color_mixer, pack_now=False)
+        self.color_picker_button = self._button(self.color_tools_row, "Color-Picker", self.open_color_picker, pack_now=False)
+        for column, button in enumerate((self.color_mixer_button, self.color_picker_button)):
+            button.configure(wraplength=max(60, (int(self.config.get("window_width", 260))-40)//2))
+            button.grid(row=0, column=column, sticky="nsew", padx=(0, 3) if column==0 else (3, 0))
         self._button(self.normal_frame, "🧹 Druckdaten-Ordner leeren", self.clean_output_manual)
         self._build_pdf_controls(self.normal_frame)
         self.cancel_output_button = self._button(
@@ -7454,17 +7465,23 @@ class MainApp:
             highlightthickness=1,
         )
         frame.pack(fill="x", pady=(7, 4))
-        tk.Label(
+        self.pdf_controls_visible = False
+        self.pdf_toggle_button = tk.Button(
             frame,
-            text="PDF verfeinern",
+            text="▸ PDF verfeinern",
+            command=self.toggle_pdf_controls,
+            relief="flat",
+            bd=0,
+            highlightthickness=0,
             bg=THEME["panel"],
             fg=THEME["text"],
             anchor="w",
             font=("Segoe UI", 10, "bold"),
-        ).pack(fill="x", pady=(0, 5))
+        )
+        self.pdf_toggle_button.pack(fill="x", pady=(0, 5))
 
         button_grid = tk.Frame(frame, bg=THEME["panel"])
-        button_grid.pack(fill="x")
+        self.pdf_button_grid = button_grid
         pdf_variants = [float(value) for value in self.config.get("pdf_reduce_variants_pt", [0.05, 0.07, 0.1, 0.15])]
         for index, width_pt in enumerate(pdf_variants):
             button = tk.Button(
@@ -7785,12 +7802,31 @@ class MainApp:
         if output_color == "yellow" and "enthält" in output_text:
             self._start_output_clean(manual=False)
 
+    def _set_pdf_controls(self, visible: bool) -> None:
+        self.pdf_controls_visible = visible
+        self.pdf_toggle_button.configure(text=("▾" if visible else "▸") + " PDF verfeinern")
+        if visible:
+            self.pdf_button_grid.pack(fill="x")
+        else:
+            self.pdf_button_grid.pack_forget()
+
+    def toggle_pdf_controls(self) -> None:
+        self._set_pdf_controls(not self.pdf_controls_visible)
+        self._fit_main_window()
+
+    def _fit_main_window(self) -> None:
+        if not hasattr(self, "window_layout"):
+            return
+        collapse = (lambda: self._set_pdf_controls(False)) if self.calc_frame.winfo_manager() else None
+        self.window_layout.fit(collapse_pdf=collapse, min_width=520 if self.expert_visible else 240)
+
     def toggle_calculator(self) -> None:
-        if self.calc_frame.winfo_ismapped():
+        if self.calc_frame.winfo_manager():
             self.calc_frame.pack_forget()
         else:
-            self.calc_frame.pack(fill="x", pady=(4, 8))
+            self.calc_frame.pack(after=self.rechner_button, fill="x", pady=(4, 8))
             self.calc_entry.focus_set()
+        self._fit_main_window()
 
     def calculate_expression(self) -> None:
         try:
@@ -8925,7 +8961,9 @@ def main() -> None:
         report = Path(args.color_picker_self_test)
         try:
             from test_release.gui_trial import run
+            from test_release.layout_trial import run as run_layout
             run()
+            run_layout()
         except Exception:
             report.write_text(traceback.format_exc(), encoding="utf-8")
             raise SystemExit(1)

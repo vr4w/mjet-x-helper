@@ -50,10 +50,22 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Tests
+        env:
+          MJET_GUI_TESTS: "1"
+          MJET_GUI_ARTIFACTS: ${{ runner.temp }}/mjet-layout
         shell: pwsh
         run: |
           python -m py_compile main.py update_service.py color_mixer.py
           python -m unittest discover -s tests -v
+
+      - name: Native GUI-Prüfbilder und Layoutmatrix sichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MJETXHelper-GUI-Layout
+          path: ${{ runner.temp }}/mjet-layout
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Windows-EXE bauen
         shell: pwsh
@@ -89,10 +101,19 @@ jobs:
         timeout-minutes: 8
         run: ./scripts/test_windows_upgrade.ps1 -Version "${{ steps.version.outputs.version }}"
 
+      - name: Installer-Prüfsumme schreiben
+        shell: pwsh
+        run: |
+          $installer = "installer_dist/MJETXHelper_Setup_v${{ steps.version.outputs.version }}.exe"
+          $digest = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  $(Split-Path $installer -Leaf)" | Set-Content "$installer.sha256" -Encoding ascii
+
       - uses: actions/upload-artifact@v4
         with:
           name: MJETXHelper-Windows-Installer
-          path: installer_dist/MJETXHelper_Setup_v${{ steps.version.outputs.version }}.exe
+          path: |
+            installer_dist/MJETXHelper_Setup_v${{ steps.version.outputs.version }}.exe
+            installer_dist/MJETXHelper_Setup_v${{ steps.version.outputs.version }}.exe.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -124,6 +145,7 @@ jobs:
           fi
           gh release create "$RELEASE_TAG" \
             "installer_dist/MJETXHelper_Setup_v${RELEASE_VERSION}.exe" \
+            "installer_dist/MJETXHelper_Setup_v${RELEASE_VERSION}.exe.sha256" \
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             --title "MJET-X Helper ${RELEASE_VERSION}" \
