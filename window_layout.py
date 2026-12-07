@@ -51,25 +51,14 @@ def window_work_area(root):
         _fields_=[("cbSize",w.DWORD),("rcMonitor",w.RECT),("rcWork",w.RECT),("dwFlags",w.DWORD)]
     user.MonitorFromWindow.argtypes=[w.HWND,w.DWORD];user.MonitorFromWindow.restype=w.HANDLE
     user.GetMonitorInfoW.argtypes=[w.HANDLE,ctypes.POINTER(MonitorInfo)]
-    # Read physical monitor coordinates, then convert to the existing HWND's DPI
-    # coordinate space. Do not change process/window DPI awareness or placement.
-    switch=getattr(user,"SetThreadDpiAwarenessContext",None);previous=None
-    if switch:
-        switch.argtypes=[ctypes.c_void_p];switch.restype=ctypes.c_void_p
-        previous=switch(ctypes.c_void_p(-4))
-    try:
-        info=MonitorInfo();info.cbSize=ctypes.sizeof(info)
-        if not user.GetMonitorInfoW(user.MonitorFromWindow(hwnd,2),ctypes.byref(info)):
-            raise ctypes.WinError(ctypes.get_last_error())
-        a=w.POINT(info.rcWork.left,info.rcWork.top);b=w.POINT(info.rcWork.right,info.rcWork.bottom)
-        convert=getattr(user,"PhysicalToLogicalPointForPerMonitorDPI",None)
-        if previous and convert:
-            convert.argtypes=[w.HWND,ctypes.POINTER(w.POINT)]
-            if not convert(hwnd,ctypes.byref(a)) or not convert(hwnd,ctypes.byref(b)):
-                raise ctypes.WinError(ctypes.get_last_error())
-        return Rect(a.x,a.y,b.x,b.y)
-    finally:
-        if previous:switch(previous)
+    # Keep monitor bounds, GetWindowRect and SetWindowPos in the calling
+    # thread's existing Windows coordinate space. Converting monitor corners
+    # through a window-only point API fails outside that window's bounds.
+    info=MonitorInfo();info.cbSize=ctypes.sizeof(info)
+    if not user.GetMonitorInfoW(user.MonitorFromWindow(hwnd,2),ctypes.byref(info)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return Rect(info.rcWork.left,info.rcWork.top,info.rcWork.right,info.rcWork.bottom)
+
 
 
 def _scaled_padding(root,value,factor):
