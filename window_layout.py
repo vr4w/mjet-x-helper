@@ -87,7 +87,7 @@ class WindowLayout:
         for widget,font,padding,manager,spacing in self.styles:
             if font:
                 size=font["size"]
-                scaled=max(6,round(size*font_factor)) if size>0 else -max(8,round(-size*font_factor))
+                scaled=max(4,round(size*font_factor)) if size>0 else -max(6,round(-size*font_factor))
                 options=[font["family"],scaled,font["weight"],font["slant"]]
                 if font["underline"]:options.append("underline")
                 if font["overstrike"]:options.append("overstrike")
@@ -110,7 +110,7 @@ class WindowLayout:
             root.minsize(min(min_width,available_w),min(200,available_h));root.maxsize(available_w,available_h)
             self.density(1.,1.);root.update_idletasks()
             if self.content.winfo_reqheight()>available_h and collapse_pdf:collapse_pdf();root.update_idletasks()
-            for font,spacing in ((1.,1.),(1.,.5),(.9,.25),(.8,0.),(.7,0.),(.6,0.)):
+            for font,spacing in ((1.,1.),(1.,.5),(.9,.25),(.8,0.),(.7,0.),(.6,0.),(.5,0.),(.4,0.)):
                 self.density(font,spacing);root.update_idletasks()
                 if self.content.winfo_reqheight()<=available_h:break
             width=min(available_w,max(root.winfo_width(),self.content.winfo_reqwidth(),min_width))
